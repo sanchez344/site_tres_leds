@@ -384,7 +384,7 @@
   
   <div class="header">
     <div class="title-group">
-      <span class="title-main">💡 Central de Iluminação <span class="version-badge">v1.0</span></span>
+      <span class="title-main">💡 Central de Iluminação <span class="version-badge">v1.1</span></span>
       <span class="title-sub">Controle de Hardware · 3 LEDs</span>
     </div>
     <div class="status-pill" id="statusPill">
@@ -542,13 +542,13 @@
 
         if (topic === currentTopic) {
           if (payload === '1') {
-            ledStates[1] = 1;
+            ledStates[1] = ledStates[1] === 1 ? 0 : 1;
             updateLedUI(1);
           } else if (payload === '2') {
-            ledStates[2] = 1;
+            ledStates[2] = ledStates[2] === 1 ? 0 : 1;
             updateLedUI(2);
           } else if (payload === '3') {
-            ledStates[3] = 1;
+            ledStates[3] = ledStates[3] === 1 ? 0 : 1;
             updateLedUI(3);
           } else if (payload === '0') {
             ledStates[1] = 0;
