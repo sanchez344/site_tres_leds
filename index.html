@@ -73,6 +73,19 @@
       letter-spacing: 0.2px;
     }
 
+    .version-badge {
+      display: inline-block;
+      background: #0b2b44;
+      color: white;
+      font-size: 0.6rem;
+      font-weight: 700;
+      padding: 0.15rem 0.6rem;
+      border-radius: 12px;
+      margin-left: 0.5rem;
+      letter-spacing: 0.5px;
+      vertical-align: middle;
+    }
+
     .status-pill {
       display: inline-flex;
       align-items: center;
@@ -162,7 +175,6 @@
       box-shadow: 0 0 0 4px rgba(58, 130, 200, 0.08);
     }
 
-    /* Grid de 3 LEDs */
     .leds-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -203,8 +215,8 @@
       justify-content: center;
       transition: background 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2), box-shadow 0.5s ease, transform 0.2s;
       color: #2e4a62;
-      font-size: 0.7rem;
-      font-weight: 450;
+      font-size: 0.9rem;
+      font-weight: 600;
       letter-spacing: 0.3px;
       text-align: center;
       padding: 0 0.5rem;
@@ -272,7 +284,6 @@
       font-weight: 400;
     }
 
-    /* botoes */
     .actions {
       display: flex;
       gap: 1rem;
@@ -311,16 +322,6 @@
 
     .btn.enabled:active {
       transform: scale(0.94);
-    }
-
-    .btn-on {
-      background: #2d8f6f;
-      border-color: #6bbaa0;
-    }
-
-    .btn-on.enabled:hover {
-      background: #1f7a5d;
-      box-shadow: 0 8px 24px #2d8f6f44;
     }
 
     .btn-off {
@@ -364,7 +365,7 @@
       .led-circle {
         width: 75px;
         height: 75px;
-        font-size: 0.6rem;
+        font-size: 0.8rem;
       }
       .btn {
         font-size: 1rem;
@@ -383,7 +384,7 @@
   
   <div class="header">
     <div class="title-group">
-      <span class="title-main">💡 Central de Iluminação</span>
+      <span class="title-main">💡 Central de Iluminação <span class="version-badge">v1.0</span></span>
       <span class="title-sub">Controle de Hardware · 3 LEDs</span>
     </div>
     <div class="status-pill" id="statusPill">
@@ -397,28 +398,25 @@
     <input class="topic-input" id="topicInput" type="text" value="gerry_sanchez_led_exclusivo/arduino" spellcheck="false">
   </div>
 
-  <!-- 3 LEDs -->
   <div class="leds-grid">
     <div class="led-item">
       <span class="led-label">🔴 LED 1</span>
-      <div class="led-circle inactive" id="led1" data-led="1">Pino 13</div>
-      <span class="led-pin">Comando: 1</span>
+      <div class="led-circle inactive" id="led1" data-led="1">OFF</div>
+      <span class="led-pin">Pino 13</span>
     </div>
     <div class="led-item">
       <span class="led-label">🟢 LED 2</span>
-      <div class="led-circle inactive" id="led2" data-led="2">Pino 8</div>
-      <span class="led-pin">Comando: 2</span>
+      <div class="led-circle inactive" id="led2" data-led="2">OFF</div>
+      <span class="led-pin">Pino 8</span>
     </div>
     <div class="led-item">
       <span class="led-label">🟡 LED 3</span>
-      <div class="led-circle inactive" id="led3" data-led="3">Pino 10</div>
-      <span class="led-pin">Comando: 3</span>
+      <div class="led-circle inactive" id="led3" data-led="3">OFF</div>
+      <span class="led-pin">Pino 10</span>
     </div>
   </div>
 
-  <!-- ações -->
   <div class="actions">
-    <button class="btn btn-on" id="btnOn" disabled>🔛 LIGAR</button>
     <button class="btn btn-off" id="btnOff" disabled>⏻ DESLIGAR</button>
     <button class="btn btn-all" id="btnAllOn" disabled>✨ TODOS ON</button>
   </div>
@@ -429,10 +427,8 @@
 
 <script>
   (function() {
-    // --- DOM refs ---
     const statusDot = document.getElementById('statusDot');
     const statusText = document.getElementById('statusText');
-    const btnOn = document.getElementById('btnOn');
     const btnOff = document.getElementById('btnOff');
     const btnAllOn = document.getElementById('btnAllOn');
     const topicInput = document.getElementById('topicInput');
@@ -442,13 +438,11 @@
       3: document.getElementById('led3')
     };
 
-    // --- estado interno ---
     let currentTopic = topicInput.value.trim();
     let client = null;
     let isConnected = false;
     let ledStates = { 1: 0, 2: 0, 3: 0 };
 
-    // --- helpers UI ---
     function setStatus(mode, msg) {
       statusDot.className = 'status-dot';
       if (mode === 'sync') {
@@ -464,7 +458,7 @@
     }
 
     function setButtonsEnabled(enabled) {
-      const btns = [btnOn, btnOff, btnAllOn];
+      const btns = [btnOff, btnAllOn];
       btns.forEach(btn => {
         btn.disabled = !enabled;
         if (enabled) {
@@ -480,7 +474,6 @@
       if (!el) return;
       const state = ledStates[ledNumber];
       
-      // Remove todas as classes de active
       el.classList.remove('active', 'active-led2', 'active-led3', 'inactive');
       
       if (state === 1) {
@@ -496,8 +489,7 @@
         }
       } else {
         el.classList.add('inactive');
-        const pins = { 1: 'Pino 13', 2: 'Pino 8', 3: 'Pino 10' };
-        el.textContent = pins[ledNumber] || 'OFF';
+        el.textContent = 'OFF';
       }
     }
 
@@ -507,7 +499,6 @@
       updateLedUI(3);
     }
 
-    // --- MQTT lógica ---
     function connectMqtt() {
       if (client) {
         try { client.disconnect(); } catch (_) {}
@@ -632,7 +623,6 @@
       console.log(`[MQTT] publicado '${value}' em ${topic}`);
     }
 
-    // --- eventos UI ---
     function handleTopicChange() {
       const newTopic = topicInput.value.trim();
       if (newTopic === currentTopic) return;
@@ -644,7 +634,6 @@
       }
     }
 
-    // --- clique nos LEDs (toggle) ---
     function handleLedClick(ledNumber) {
       if (!isConnected) {
         console.warn('[UI] Não conectado');
@@ -654,7 +643,6 @@
       publishCommand(command);
     }
 
-    // --- inicialização ---
     function init() {
       setStatus('sync', 'Sincronizando...');
       setButtonsEnabled(false);
@@ -662,12 +650,6 @@
       updateAllLEDs();
 
       connectMqtt();
-
-      // Botões principais
-      btnOn.addEventListener('click', function(e) {
-        if (!isConnected) return;
-        publishCommand('1');
-      });
 
       btnOff.addEventListener('click', function(e) {
         if (!isConnected) return;
@@ -681,7 +663,6 @@
         setTimeout(() => publishCommand('3'), 200);
       });
 
-      // Clique nos LEDs
       Object.keys(ledElements).forEach(key => {
         const el = ledElements[key];
         el.addEventListener('click', function() {
@@ -690,7 +671,6 @@
         });
       });
 
-      // Tópico
       let topicTimeout = null;
       topicInput.addEventListener('input', function() {
         clearTimeout(topicTimeout);
