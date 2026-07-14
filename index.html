@@ -110,10 +110,10 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
     <script>
         // ==========================================
-        // CONFIGURAÇÕES MQTT
+        // CONFIGURAÇÕES MQTT (CORRIGIDAS)
         // ==========================================
         const BROKER = 'broker.hivemq.com';
-        const PORT = 8000;
+        const PORT = 8080;  // PORTA CORRETA PARA WEBSOCKET
         const TOPICO = 'gerry_sanchez_led_exclusivo/arduino';
         
         // ==========================================
@@ -172,7 +172,6 @@
             logContainer.appendChild(div);
             logContainer.scrollTop = logContainer.scrollHeight;
             
-            // Mantém apenas 100 mensagens
             while (logContainer.children.length > 100) {
                 logContainer.removeChild(logContainer.firstChild);
             }
@@ -238,15 +237,24 @@
         }
 
         function turnAllOn() {
+            // Envia comando para cada LED individualmente
             if (sendCommand('1')) {
                 ledStates[1] = 1;
-                ledStates[2] = 1;
-                ledStates[3] = 1;
                 updateLEDUI(1);
-                updateLEDUI(2);
-                updateLEDUI(3);
-                addLog('✅ Todos os LEDs LIGADOS', 'success');
             }
+            setTimeout(() => {
+                if (sendCommand('2')) {
+                    ledStates[2] = 1;
+                    updateLEDUI(2);
+                }
+            }, 100);
+            setTimeout(() => {
+                if (sendCommand('3')) {
+                    ledStates[3] = 1;
+                    updateLEDUI(3);
+                }
+            }, 200);
+            addLog('✅ Todos os LEDs LIGADOS', 'success');
         }
 
         function turnAllOff() {
@@ -262,7 +270,7 @@
         }
 
         // ==========================================
-        // CONEXÃO MQTT
+        // CONEXÃO MQTT (CORRIGIDA)
         // ==========================================
         function connectMQTT() {
             if (connected) {
@@ -270,13 +278,14 @@
                 return;
             }
 
-            addLog('🔄 Conectando ao broker MQTT...', 'info');
+            addLog('🔄 Conectando ao broker MQTT via WebSocket...', 'info');
             mqttStatus.className = 'text-sm font-mono connecting';
             mqttStatus.textContent = '● Conectando...';
             btnConectar.textContent = 'Conectando...';
             btnConectar.disabled = true;
 
-            client = new Paho.MQTT.Client(BROKER, PORT, 'web_' + Math.random().toString(16).substr(2, 8));
+            // CORREÇÃO: Usar o caminho /mqtt para WebSocket
+            client = new Paho.MQTT.Client(BROKER, PORT, '/mqtt', 'web_' + Math.random().toString(16).substr(2, 8));
 
             client.onConnectionLost = function(responseObject) {
                 if (responseObject.errorCode !== 0) {
@@ -292,6 +301,25 @@
             client.onMessageArrived = function(message) {
                 const payload = message.payloadString.trim();
                 addLog(`📥 Recebido: '${payload}'`, 'mqtt');
+                
+                // Atualiza estado do LED se receber confirmação
+                if (payload === '1') {
+                    ledStates[1] = 1;
+                    updateLEDUI(1);
+                } else if (payload === '2') {
+                    ledStates[2] = 1;
+                    updateLEDUI(2);
+                } else if (payload === '3') {
+                    ledStates[3] = 1;
+                    updateLEDUI(3);
+                } else if (payload === '0') {
+                    ledStates[1] = 0;
+                    ledStates[2] = 0;
+                    ledStates[3] = 0;
+                    updateLEDUI(1);
+                    updateLEDUI(2);
+                    updateLEDUI(3);
+                }
             };
 
             client.connect({
@@ -303,9 +331,9 @@
                     btnConectar.disabled = false;
                     addLog('✅ Conectado ao broker MQTT com sucesso!', 'success');
                     
-                    // Inscreve no tópico
                     client.subscribe(TOPICO);
                     addLog(`📡 Inscrito no tópico: ${TOPICO}`, 'info');
+                    addLog('💡 Comandos: 1=P13, 2=P8, 3=P10, 0=Todos off', 'info');
                 },
                 onFailure: function(error) {
                     connected = false;
@@ -314,6 +342,7 @@
                     btnConectar.textContent = 'Conectar';
                     btnConectar.disabled = false;
                     addLog(`❌ Falha na conexão: ${error.errorMessage}`, 'error');
+                    addLog('💡 Verifique se o broker está disponível', 'warning');
                 }
             });
         }
@@ -335,7 +364,6 @@
         // ==========================================
         btnConectar.addEventListener('click', connectMQTT);
 
-        // Botões dos LEDs
         document.querySelectorAll('.btn-led').forEach(btn => {
             btn.addEventListener('click', function(e) {
                 e.stopPropagation();
@@ -344,7 +372,6 @@
             });
         });
 
-        // Clique nos cards também alterna LED
         document.querySelectorAll('.led-card').forEach(card => {
             card.addEventListener('click', function() {
                 const led = parseInt(this.dataset.led);
@@ -363,9 +390,9 @@
         // ==========================================
         // INICIALIZAÇÃO
         // ==========================================
-        addLog('🚀 Site carregado! Conecte-se ao broker MQTT.', 'info');
+        addLog('🚀 Site carregado! Clique em "Conectar".', 'info');
+        addLog(`📌 Broker: ${BROKER}:${PORT} (WebSocket)`, 'info');
         addLog(`📌 Tópico: ${TOPICO}`, 'info');
-        addLog('💡 Comandos: 1=P13, 2=P8, 3=P10, 0=Todos off', 'info');
     </script>
 </body>
 </html>
