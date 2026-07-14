@@ -1,1 +1,371 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle de LEDs - Industrial IoT</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { font-family: 'Inter', sans-serif; }
+        body { background-color: #0E1217; }
+        .led-card { transition: all 0.3s cubic-bezier(0.2,0,0,1); cursor: pointer; }
+        .led-card:hover { transform: translateY(-4px); box-shadow: 0 20px 30px -12px rgba(0,0,0,0.6); }
+        .led-on { border-color: #00E5FF; box-shadow: 0 0 20px rgba(0,229,255,0.4); background: #1A2C34; }
+        .led-off { border-color: #2A3A44; background: #131C23; }
+        .status-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; transition: all 0.3s; }
+        .status-on { background: #00E5FF; box-shadow: 0 0 12px #00E5FF; }
+        .status-off { background: #4A5A64; }
+        .btn-mqtt { transition: all 0.3s; }
+        .btn-mqtt:hover { transform: scale(1.05); }
+        .btn-mqtt:active { transform: scale(0.95); }
+        #mqttStatus { transition: all 0.5s; }
+        .connected { color: #34D399; }
+        .disconnected { color: #EF4444; }
+        .connecting { color: #FBBF24; }
+    </style>
+</head>
+<body class="text-gray-200">
+    <div class="max-w-4xl mx-auto px-4 py-8">
+        <!-- Header -->
+        <div class="mb-8 border-b border-cyan-800/40 pb-4">
+            <div class="flex items-center justify-between flex-wrap">
+                <div>
+                    <h1 class="text-3xl font-bold bg-gradient-to-r from-cyan-300 to-emerald-300 bg-clip-text text-transparent">⚙️ Controle de LEDs</h1>
+                    <p class="text-gray-400 text-sm mt-1">Automação Industrial via MQTT</p>
+                </div>
+                <div class="flex items-center gap-3 mt-2 md:mt-0">
+                    <div id="mqttStatus" class="text-sm font-mono disconnected">● Desconectado</div>
+                    <button id="btnConectar" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-700 rounded-lg text-sm font-semibold transition-all btn-mqtt">Conectar</button>
+                </div>
+            </div>
+        </div>
 
+        <!-- Status dos LEDs -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <!-- LED 1 - Pino 13 -->
+            <div id="led1" class="led-card led-off border-2 rounded-2xl p-6 text-center" data-led="1">
+                <div class="flex flex-col items-center gap-3">
+                    <span class="text-5xl">🔴</span>
+                    <h2 class="text-xl font-bold text-cyan-300">LED 1</h2>
+                    <p class="text-sm text-gray-400">Pino 13</p>
+                    <div class="flex items-center gap-2">
+                        <span class="status-dot status-off" id="dot1"></span>
+                        <span id="status1" class="text-sm text-gray-400">OFF</span>
+                    </div>
+                    <button class="btn-led px-6 py-2 bg-cyan-600 hover:bg-cyan-700 rounded-lg text-sm font-semibold transition-all btn-mqtt" data-led="1">Ligar/Desligar</button>
+                </div>
+            </div>
+
+            <!-- LED 2 - Pino 8 -->
+            <div id="led2" class="led-card led-off border-2 rounded-2xl p-6 text-center" data-led="2">
+                <div class="flex flex-col items-center gap-3">
+                    <span class="text-5xl">🟢</span>
+                    <h2 class="text-xl font-bold text-cyan-300">LED 2</h2>
+                    <p class="text-sm text-gray-400">Pino 8</p>
+                    <div class="flex items-center gap-2">
+                        <span class="status-dot status-off" id="dot2"></span>
+                        <span id="status2" class="text-sm text-gray-400">OFF</span>
+                    </div>
+                    <button class="btn-led px-6 py-2 bg-cyan-600 hover:bg-cyan-700 rounded-lg text-sm font-semibold transition-all btn-mqtt" data-led="2">Ligar/Desligar</button>
+                </div>
+            </div>
+
+            <!-- LED 3 - Pino 10 -->
+            <div id="led3" class="led-card led-off border-2 rounded-2xl p-6 text-center" data-led="3">
+                <div class="flex flex-col items-center gap-3">
+                    <span class="text-5xl">🔵</span>
+                    <h2 class="text-xl font-bold text-cyan-300">LED 3</h2>
+                    <p class="text-sm text-gray-400">Pino 10</p>
+                    <div class="flex items-center gap-2">
+                        <span class="status-dot status-off" id="dot3"></span>
+                        <span id="status3" class="text-sm text-gray-400">OFF</span>
+                    </div>
+                    <button class="btn-led px-6 py-2 bg-cyan-600 hover:bg-cyan-700 rounded-lg text-sm font-semibold transition-all btn-mqtt" data-led="3">Ligar/Desligar</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controles Gerais -->
+        <div class="bg-[#131C23] border border-gray-800 rounded-2xl p-6">
+            <h3 class="text-lg font-semibold text-cyan-300 mb-4">🎮 Controles Gerais</h3>
+            <div class="flex flex-wrap gap-4">
+                <button id="btnAllOn" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 rounded-xl font-semibold transition-all btn-mqtt flex-1 min-w-[120px]">✅ Ligar Todos</button>
+                <button id="btnAllOff" class="px-6 py-3 bg-red-600 hover:bg-red-700 rounded-xl font-semibold transition-all btn-mqtt flex-1 min-w-[120px]">❌ Desligar Todos</button>
+            </div>
+        </div>
+
+        <!-- Log de Mensagens -->
+        <div class="mt-8 bg-[#0A0F14] border border-gray-800 rounded-2xl p-4">
+            <div class="flex justify-between items-center mb-2">
+                <h4 class="text-sm font-semibold text-gray-400">📡 Log de Mensagens</h4>
+                <button id="btnClearLog" class="text-xs text-gray-500 hover:text-gray-300 transition-all">Limpar</button>
+            </div>
+            <div id="logMessages" class="h-32 overflow-y-auto font-mono text-xs space-y-1">
+                <div class="text-gray-600">Aguardando mensagens...</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+    <script>
+        // ==========================================
+        // CONFIGURAÇÕES MQTT
+        // ==========================================
+        const BROKER = 'broker.hivemq.com';
+        const PORT = 8000;
+        const TOPICO = 'gerry_sanchez_led_exclusivo/arduino';
+        
+        // ==========================================
+        // ESTADO DOS LEDS (0 = OFF, 1 = ON)
+        // ==========================================
+        let ledStates = {
+            1: 0,  // Pino 13
+            2: 0,  // Pino 8
+            3: 0   // Pino 10
+        };
+        
+        let client = null;
+        let connected = false;
+
+        // ==========================================
+        // ELEMENTOS DOM
+        // ==========================================
+        const btnConectar = document.getElementById('btnConectar');
+        const mqttStatus = document.getElementById('mqttStatus');
+        const logContainer = document.getElementById('logMessages');
+        const btnClearLog = document.getElementById('btnClearLog');
+        const btnAllOn = document.getElementById('btnAllOn');
+        const btnAllOff = document.getElementById('btnAllOff');
+        
+        const ledCards = {
+            1: document.getElementById('led1'),
+            2: document.getElementById('led2'),
+            3: document.getElementById('led3')
+        };
+        const dots = {
+            1: document.getElementById('dot1'),
+            2: document.getElementById('dot2'),
+            3: document.getElementById('dot3')
+        };
+        const statusTexts = {
+            1: document.getElementById('status1'),
+            2: document.getElementById('status2'),
+            3: document.getElementById('status3')
+        };
+
+        // ==========================================
+        // FUNÇÕES DE LOG
+        // ==========================================
+        function addLog(message, type = 'info') {
+            const colors = {
+                info: 'text-gray-400',
+                success: 'text-emerald-400',
+                error: 'text-red-400',
+                warning: 'text-yellow-400',
+                mqtt: 'text-cyan-400'
+            };
+            const time = new Date().toLocaleTimeString();
+            const div = document.createElement('div');
+            div.className = colors[type] || 'text-gray-400';
+            div.textContent = `[${time}] ${message}`;
+            logContainer.appendChild(div);
+            logContainer.scrollTop = logContainer.scrollHeight;
+            
+            // Mantém apenas 100 mensagens
+            while (logContainer.children.length > 100) {
+                logContainer.removeChild(logContainer.firstChild);
+            }
+        }
+
+        // ==========================================
+        // ATUALIZAR INTERFACE DOS LEDS
+        // ==========================================
+        function updateLEDUI(led) {
+            const isOn = ledStates[led] === 1;
+            const card = ledCards[led];
+            const dot = dots[led];
+            const statusText = statusTexts[led];
+            
+            if (isOn) {
+                card.classList.remove('led-off');
+                card.classList.add('led-on');
+                dot.classList.remove('status-off');
+                dot.classList.add('status-on');
+                statusText.textContent = 'ON';
+                statusText.className = 'text-sm text-cyan-400';
+            } else {
+                card.classList.remove('led-on');
+                card.classList.add('led-off');
+                dot.classList.remove('status-on');
+                dot.classList.add('status-off');
+                statusText.textContent = 'OFF';
+                statusText.className = 'text-sm text-gray-400';
+            }
+        }
+
+        // ==========================================
+        // ENVIAR COMANDO VIA MQTT
+        // ==========================================
+        function sendCommand(command) {
+            if (!connected || !client) {
+                addLog('⚠️ Não conectado ao broker!', 'warning');
+                return false;
+            }
+            
+            try {
+                const message = new Paho.MQTT.Message(command);
+                message.destinationName = TOPICO;
+                client.send(message);
+                addLog(`📤 Enviado: '${command}'`, 'mqtt');
+                return true;
+            } catch (error) {
+                addLog(`❌ Erro ao enviar: ${error.message}`, 'error');
+                return false;
+            }
+        }
+
+        // ==========================================
+        // CONTROLE DOS LEDS
+        // ==========================================
+        function toggleLED(led) {
+            const command = led.toString();
+            if (sendCommand(command)) {
+                ledStates[led] = ledStates[led] === 1 ? 0 : 1;
+                updateLEDUI(led);
+                addLog(`🔄 LED ${led} alternado para ${ledStates[led] === 1 ? 'ON' : 'OFF'}`, 'success');
+            }
+        }
+
+        function turnAllOn() {
+            if (sendCommand('1')) {
+                ledStates[1] = 1;
+                ledStates[2] = 1;
+                ledStates[3] = 1;
+                updateLEDUI(1);
+                updateLEDUI(2);
+                updateLEDUI(3);
+                addLog('✅ Todos os LEDs LIGADOS', 'success');
+            }
+        }
+
+        function turnAllOff() {
+            if (sendCommand('0')) {
+                ledStates[1] = 0;
+                ledStates[2] = 0;
+                ledStates[3] = 0;
+                updateLEDUI(1);
+                updateLEDUI(2);
+                updateLEDUI(3);
+                addLog('❌ Todos os LEDs DESLIGADOS', 'success');
+            }
+        }
+
+        // ==========================================
+        // CONEXÃO MQTT
+        // ==========================================
+        function connectMQTT() {
+            if (connected) {
+                disconnectMQTT();
+                return;
+            }
+
+            addLog('🔄 Conectando ao broker MQTT...', 'info');
+            mqttStatus.className = 'text-sm font-mono connecting';
+            mqttStatus.textContent = '● Conectando...';
+            btnConectar.textContent = 'Conectando...';
+            btnConectar.disabled = true;
+
+            client = new Paho.MQTT.Client(BROKER, PORT, 'web_' + Math.random().toString(16).substr(2, 8));
+
+            client.onConnectionLost = function(responseObject) {
+                if (responseObject.errorCode !== 0) {
+                    connected = false;
+                    mqttStatus.className = 'text-sm font-mono disconnected';
+                    mqttStatus.textContent = '● Desconectado';
+                    btnConectar.textContent = 'Conectar';
+                    btnConectar.disabled = false;
+                    addLog(`❌ Conexão perdida: ${responseObject.errorMessage}`, 'error');
+                }
+            };
+
+            client.onMessageArrived = function(message) {
+                const payload = message.payloadString.trim();
+                addLog(`📥 Recebido: '${payload}'`, 'mqtt');
+            };
+
+            client.connect({
+                onSuccess: function() {
+                    connected = true;
+                    mqttStatus.className = 'text-sm font-mono connected';
+                    mqttStatus.textContent = '● Conectado';
+                    btnConectar.textContent = 'Desconectar';
+                    btnConectar.disabled = false;
+                    addLog('✅ Conectado ao broker MQTT com sucesso!', 'success');
+                    
+                    // Inscreve no tópico
+                    client.subscribe(TOPICO);
+                    addLog(`📡 Inscrito no tópico: ${TOPICO}`, 'info');
+                },
+                onFailure: function(error) {
+                    connected = false;
+                    mqttStatus.className = 'text-sm font-mono disconnected';
+                    mqttStatus.textContent = '● Falha na conexão';
+                    btnConectar.textContent = 'Conectar';
+                    btnConectar.disabled = false;
+                    addLog(`❌ Falha na conexão: ${error.errorMessage}`, 'error');
+                }
+            });
+        }
+
+        function disconnectMQTT() {
+            if (client) {
+                client.disconnect();
+                connected = false;
+                mqttStatus.className = 'text-sm font-mono disconnected';
+                mqttStatus.textContent = '● Desconectado';
+                btnConectar.textContent = 'Conectar';
+                btnConectar.disabled = false;
+                addLog('🔌 Desconectado do broker', 'info');
+            }
+        }
+
+        // ==========================================
+        // EVENTOS
+        // ==========================================
+        btnConectar.addEventListener('click', connectMQTT);
+
+        // Botões dos LEDs
+        document.querySelectorAll('.btn-led').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const led = parseInt(this.dataset.led);
+                toggleLED(led);
+            });
+        });
+
+        // Clique nos cards também alterna LED
+        document.querySelectorAll('.led-card').forEach(card => {
+            card.addEventListener('click', function() {
+                const led = parseInt(this.dataset.led);
+                toggleLED(led);
+            });
+        });
+
+        btnAllOn.addEventListener('click', turnAllOn);
+        btnAllOff.addEventListener('click', turnAllOff);
+
+        btnClearLog.addEventListener('click', () => {
+            logContainer.innerHTML = '';
+            addLog('📋 Log limpo', 'info');
+        });
+
+        // ==========================================
+        // INICIALIZAÇÃO
+        // ==========================================
+        addLog('🚀 Site carregado! Conecte-se ao broker MQTT.', 'info');
+        addLog(`📌 Tópico: ${TOPICO}`, 'info');
+        addLog('💡 Comandos: 1=P13, 2=P8, 3=P10, 0=Todos off', 'info');
+    </script>
+</body>
+</html>
